@@ -10,26 +10,14 @@ use Illuminate\Support\Facades\DB;
 
 class CarritoController extends Controller
 {
-    public function index(Request $request)
+    // Mostrar el carrito
+    public function index()
     {
-        // Obtener el carrito de la sesión
         $cart = session()->get('cart', []);
-
-        // Si el carrito está vacío, no hay productos
-        if (empty($cart)) {
-            $products = collect(); // colección vacía
-            return view('carrito.index', compact('products'));
-        }
-
-        // Obtener solo los IDs que están en el carrito
-        $ids = array_keys($cart);
-
-        // Buscar esos productos
-        $products = Product::whereIn('id', $ids)->get();
-
-        return view('carrito.index', compact('products'));
+        return view('carrito.index', compact('cart'));
     }
 
+    // Agregar producto al carrito
     public function agregar(Request $request)
     {
         $request->validate([
@@ -59,10 +47,40 @@ class CarritoController extends Controller
         return redirect()->back()->with('success', 'Producto agregado al carrito.');
     }
 
-    /**
-     * Crear una orden desde el carrito de sesión y redirigir a la página de pago.
-     */
-    public function checkout(Request $request)
+    // Actualizar cantidad de un producto
+    public function actualizar(Request $request, $id)
+    {
+        $request->validate([
+            'quantity' => 'required|integer|min:1',
+        ]);
+
+        $cart = session()->get('cart', []);
+
+        if (isset($cart[$id])) {
+            $cart[$id]['quantity'] = $request->quantity;
+            session()->put('cart', $cart);
+            return redirect()->back()->with('success', 'Cantidad actualizada.');
+        }
+
+        return redirect()->back()->with('error', 'Producto no encontrado en el carrito.');
+    }
+
+    // Eliminar producto del carrito
+    public function eliminar($id)
+    {
+        $cart = session()->get('cart', []);
+
+        if (isset($cart[$id])) {
+            unset($cart[$id]);
+            session()->put('cart', $cart);
+            return redirect()->back()->with('success', 'Producto eliminado del carrito.');
+        }
+
+        return redirect()->back()->with('error', 'Producto no encontrado en el carrito.');
+    }
+
+    // Checkout
+    public function checkout()
     {
         $cart = session()->get('cart', []);
 
@@ -70,7 +88,7 @@ class CarritoController extends Controller
             return redirect()->back()->with('error', 'El carrito está vacío.');
         }
 
-        if (! Auth::check()) {
+        if (!Auth::check()) {
             return redirect()->route('login');
         }
 
@@ -87,7 +105,6 @@ class CarritoController extends Controller
                 'payment_method' => null,
             ]);
 
-            // Si tu modelo Order tiene relación items()
             if (method_exists($order, 'items')) {
                 foreach ($cart as $item) {
                     $order->items()->create([
@@ -97,18 +114,12 @@ class CarritoController extends Controller
                         'quantity'   => $item['quantity'],
                     ]);
                 }
-            } else {
-                // alternativa simple: guardar info compacta en campos del pedido
-                // (ajusta según tu tabla orders)
-                // $order->items_json = json_encode(array_values($cart));
-                // $order->save();
             }
         });
 
-        // limpiar carrito
         session()->forget('cart');
 
-        // redirigir al formulario de pago del pedido creado
-        return redirect()->route('orders.payment', $order->id)->with('success', 'Orden creada. Elige método de pago.');
+        return redirect()->route('orders.payment', $order->id)
+                         ->with('success', 'Orden creada. Elige método de pago.');
     }
 }

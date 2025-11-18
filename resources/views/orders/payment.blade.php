@@ -1,37 +1,37 @@
 @extends('layouts.main_template')
 
-@section('title', 'Método de Pago')
+@section('title', 'Pago del Pedido')
 
 @section('content')
-<div class="card" style="max-width: 600px; margin: 2rem auto; padding: 2rem; border-radius: 12px; box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);">
-    <h2 style="text-align: center; color: var(--color-principal);">💳 Método de Pago</h2>
+<div class="container text-center" style="max-width: 600px; margin: 2rem auto; padding: 2rem; border-radius: 12px; box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);">
+    <h2 style="color: var(--color-principal);">💳 Pago del Pedido #{{ $order->id }}</h2>
+    <p>Total a pagar: <strong style="font-size: 1.5rem;">${{ number_format($order->total, 2) }}</strong></p>
 
+    {{-- Mensaje de éxito o error --}}
     @if (session('success'))
-        <div style="color: green; text-align: center; margin-bottom: 1rem;">
+        <div style="color: green; margin-bottom: 1rem;">
             {{ session('success') }}
         </div>
     @endif
 
-    <form method="POST" action="{{ route('orders.pay', $order->id) }}">
+    @if (session('error'))
+        <div style="color: red; margin-bottom: 1rem;">
+            {{ session('error') }}
+        </div>
+    @endif
+
+    {{-- Formulario para confirmar el método de pago --}}
+    <form method="POST" action="{{ route('orders.card', $order->id) }}">
         @csrf
-
-        <div class="input-group" style="margin-bottom: 1.5rem;">
-            <label for="payment_method" style="font-weight: bold; color: var(--color-texto);">Método de Pago</label>
-            <select id="payment_method" name="payment_method" required style="width: 100%; padding: 0.8rem; border: 1px solid #ddd; border-radius: 8px;">
-                <option value="">Seleccione un método</option>
-                @foreach ($methods as $key => $method)
-                    <option value="{{ $key }}">{{ $method }}</option>
-                @endforeach
+        <div class="mb-3">
+            <label for="payment_method" style="font-weight: bold; color: var(--color-texto);">Método de pago:</label>
+            <select name="payment_method" id="payment_method" class="form-select text-center" required style="width: 100%; padding: 0.8rem; border: 1px solid #ddd; border-radius: 8px;">
+                <option value="tarjeta" selected>Tarjeta</option>
             </select>
-            @error('payment_method') 
-                <div class="alert alert-error">{{ $message }}</div> 
-            @enderror
         </div>
 
-        <div style="margin-top:1rem;">
-            <button type="submit" class="btn btn-success">Confirmar pago</button>
-            <a href="{{ route('admin.orders.show', $order->id) }}" class="btn" style="margin-left:.5rem;">Cancelar</a>
-        </div>
+        <button type="submit" class="btn btn-success" style="padding: 0.8rem 1.5rem; font-weight: bold;">Continuar</button>
+        <a href="{{ route('admin.orders.show', $order->id) }}" class="btn" style="margin-left: 1rem; padding: 0.8rem 1.5rem; border: 1px solid var(--color-principal); border-radius: 8px; text-decoration: none; color: var(--color-principal); font-weight: bold;">Cancelar</a>
     </form>
 </div>
 @endsection

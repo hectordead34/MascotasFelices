@@ -54,59 +54,86 @@ class OrderController extends Controller
     }
 
     public function show(Order $order)
-{
-    // Verifica que el usuario autenticado sea el propietario de la orden
-    if (Auth::id() !== $order->user_id) {
-        abort(403, 'No tienes permiso para ver esta orden.');
-    }
+    {
+        // Verifica que el usuario autenticado sea el propietario de la orden
+        if (Auth::id() !== $order->user_id) {
+            abort(403, 'No tienes permiso para ver esta orden.');
+        }
 
-    $order->load(['user', 'items.product']);
-    return view('orders.show', compact('order'));
-}
+        $order->load(['user', 'items.product']);
+        return view('orders.show', compact('order'));
+    }
 
     public function payment(Order $order)
     {
-        if (Auth::id() !== $order->user_id && (Auth::user()->is_admin ?? false) === false) {
-            abort(403);
+        // Verifica que el usuario autenticado sea el propietario de la orden
+        if (Auth::id() !== $order->user_id) {
+            abort(403, 'No tienes permiso para acceder a esta orden.');
         }
 
+        // Solo se permite el método de pago con tarjeta
         $methods = [
             'tarjeta' => 'Tarjeta (prueba)',
-            'transferencia' => 'Transferencia bancaria',
-            'efectivo' => 'Efectivo / Contra entrega',
         ];
 
         return view('orders.payment', compact('order', 'methods'));
     }
 
-    public function pay(Request $request, Order $order)
+    public function card(Request $request, Order $order)
+{
+    if (Auth::id() !== $order->user_id) {
+        abort(403, 'No tienes permiso para acceder a esta orden.');
+    }
+
+    // SOLO validar cuando el request venga de un POST (desde payment.blade)
+    if ($request->isMethod('post') && $request->payment_method !== 'tarjeta') {
+        return redirect()->route('orders.payment', $order->id)
+                         ->with('error', 'Solo se permite el pago con tarjeta.');
+    }
+
+    return view('orders.card', compact('order'));
+}
+
+
+    public function process(Request $request, Order $order)
     {
-        if (Auth::id() !== $order->user_id && (Auth::user()->is_admin ?? false) === false) {
-            abort(403);
+        // Verifica que el usuario autenticado sea el propietario de la orden
+        if (Auth::id() !== $order->user_id) {
+            abort(403, 'No tienes permiso para acceder a esta orden.');
         }
 
         $request->validate([
-            'payment_method' => 'required|string',
+            'card_number' => 'required|digits:16',
+            'card_name' => 'required|string|max:255',
+            'expiry_date' => 'required|date_format:m/y',
+            'cvv' => 'required|digits:3',
         ]);
 
-        $order->payment_method = $request->payment_method;
-        $order->status = 'Pagado';
+        // Procesar el pago (simulado)
+        $order->payment_method = 'tarjeta';
+        $order->status = 'En camino';
         $order->paid_at = now();
         $order->save();
 
-        return redirect()->route('orders.track', $order->id)
-                 ->with('success', 'Pago registrado correctamente.');
+        // Redirigir a la vista del ticket
+        return redirect()->route('orders.ticket', $order->id)
+                         ->with('success', 'Pago realizado correctamente.');
+    }
+
+    public function ticket(Order $order)
+    {
+        // Verifica que el usuario autenticado sea el propietario de la orden
+        if (Auth::id() !== $order->user_id) {
+            abort(403, 'No tienes permiso para acceder a esta orden.');
+        }
+
+        $order->load(['user', 'items.product']); // Carga los datos relacionados
+        return view('orders.ticket', compact('order'));
     }
 
     public function track($id)
     {
-        $methods = [
-            'efectivo' => 'Efectivo',
-            'tarjeta'  => 'Tarjeta de crédito o débito',
-            'paypal'   => 'PayPal',
-            'transferencia' => 'Transferencia bancaria',
-        ];
         $order = Order::with('items.product')->findOrFail($id);
-        return view('orders.track', compact('order','methods'));
+        return view('orders.track', compact('order'));
     }
 }

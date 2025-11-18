@@ -109,6 +109,9 @@
     box-shadow: 0 5px 10px var(--sombra);
     overflow: hidden;
     transition: 0.3s;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
   }
 
   .product-card:hover {
@@ -123,6 +126,7 @@
 
   .product-info {
     padding: 1rem;
+    flex-grow: 1;
   }
 
   .product-info h3 {
@@ -160,11 +164,16 @@
   .btn-add:hover {
     background: var(--verde-claro);
   }
-
 </style>
 
 <div class="container">
-    
+  {{-- HERO --}}
+  <section class="hero">
+    <h1>Bienvenido a Mascotas Felices 🐾</h1>
+    <p>Encuentra todo lo que tu mascota necesita: alimentos, juguetes, accesorios y más.</p>
+    <a href="{{ route('carrito.index') }}" class="btn-hero">Ver Carrito 🛒</a>
+  </section>
+
   {{-- CATEGORÍAS --}}
   <section class="categories">
     <div class="category">Alimentos</div>
@@ -190,6 +199,7 @@
             <form action="{{ route('carrito.agregar') }}" method="POST">
               @csrf
               <input type="hidden" name="product_id" value="{{ $p->id }}">
+              <input type="hidden" name="quantity" value="1">
               <button type="submit" class="btn-add">Agregar al carrito 🛒</button>
             </form>
           </div>
